@@ -5,27 +5,128 @@
 </style></head><body><main class="wrap">
 <header><h1>📁 MAMI SFTP</h1><div class="muted">FTP Rush tarzı yerel dosya yöneticisi • Dosyaları gez, seç ve SFTP'ye kopyala</div></header>
 <section class="panel"><h3>1. Local dosya yöneticisi</h3><p class="muted">Telefonundan bir klasör seç. Dosyalar uygulamanın içindeki gezilebilir listede görünecek; klasörlere girip dosyaları tek tek işaretleyebilirsin.</p>
-<div class="bar"><button id="folderBtn">📂 Local klasörü aç</button><button class="alt" id="filesBtn">Tek tek dosya ekle</button><span class="pill" id="count">0 dosya</span></div>
-<input id="folder" type="file" webkitdirectory multiple hidden><input id="picker" type="file" multiple hidden>
-<div class="explorer"><div class="explorerHead"><div class="crumb" id="crumb">📱 Local / (klasör seçilmedi)</div><div class="bar"><button class="alt" id="upBtn" disabled>⬆ Geri</button><button class="alt" id="selectVisibleBtn" disabled>Bu klasörü seç</button></div></div><div class="listing" id="listing"><div class="empty">Başlamak için “Local klasörü aç” düğmesine dokun.</div></div></div>
+<div class="bar"><button id="folderBtn">🔐 Depolama izni ver / klasörü aç</button><button class="alt" id="filesBtn">Tek tek dosya ekle</button><span class="pill" id="count">0 dosya</span></div>
+<input id="folder" type="file" webkitdirectory multiple hidden><input id="picker" type="file" multiple hidden><div class="muted" id="permissionInfo" style="margin-top:9px">İzin verilmedi • Klasör seçmek için yukarıdaki düğmeye dokun.</div>
+<div class="explorer"><div class="explorerHead"><div class="crumb" id="crumb">📱 storage / 0</div><div class="bar"><button class="alt" id="upBtn" disabled>⬆ Geri</button><button class="alt" id="selectVisibleBtn" disabled>Bu klasörü seç</button></div></div><div class="listing" id="listing"><div class="empty">Başlamak için “Local klasörü aç” düğmesine dokun.</div></div></div>
 </section>
-<section class="panel"><h3>2. SFTP bağlantısı</h3><label>Uygulama erişim anahtarı</label><input id="appKey" type="password" autocomplete="off" placeholder="Site erişim anahtarı"><div class="grid"><div><label>Host / IP</label><input id="host" placeholder="sftp.ornek.com"></div><div><label>Port</label><input id="port" type="number" value="22"></div><div><label>Username</label><input id="username" autocomplete="username" placeholder="SFTP kullanıcı adı"></div><div><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="SFTP şifresi"></div></div><label>Sunucudaki hedef klasör</label><input id="remoteDir" value="/upload"><div class="bar"><button id="copyBtn">🚀 Seçilenleri SFTP'ye kopyala</button><button class="alt" id="clearBtn">Seçimi temizle</button></div><div id="status"></div><p class="muted">SFTP parolan aktarım isteği sonunda temizlenir. Dosyalara erişim, sen klasör seçtikten sonra tarayıcının verdiği izinle sınırlıdır.</p></section>
+<section class="panel"><h3>2. SFTP bağlantısı</h3><label>Uygulama erişim anahtarı</label><input id="appKey" type="password" autocomplete="off" placeholder="Site erişim anahtarı"><div class="grid"><div><label>Host / IP</label><input id="host" placeholder="sftp.ornek.com"></div><div><label>Port</label><input id="port" type="number" value="22"></div><div><label>Username</label><input id="username" autocomplete="username" placeholder="SFTP kullanıcı adı"></div><div><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="SFTP şifresi"></div></div><label>Sunucudaki hedef klasör</label><input id="remoteDir" value="/upload"><div class="bar"><button id="copyBtn">🚀 Seçilenleri SFTP'ye kopyala</button><button class="alt" id="clearBtn">Seçimi temizle</button></div><div id="progressWrap" hidden style="margin-top:14px"><div class="bar" style="justify-content:space-between"><span id="progressText">Aktarılıyor…</span><b id="progressPct">0%</b></div><div style="height:12px;background:#263650;border-radius:20px;overflow:hidden;margin-top:7px"><div id="progressBar" style="height:100%;width:0%;background:#7d6aff;transition:width .15s"></div></div></div><div id="status"></div><p class="muted">SFTP parolan aktarım isteği sonunda temizlenir. Dosyalara erişim, sen klasör seçtikten sonra tarayıcının verdiği izinle sınırlıdır.</p></section>
 </main><script>
-const $=id=>document.getElementById(id);let files=[],selected=new Set(),current="";
+const $=id=>document.getElementById(id);
+let files=[],selected=new Set(),current="",rootLabel="storage/0";
 const norm=s=>String(s||"").replace(/\\\\/g,"/").replace(/^\\/+|\\/+$/g,"");
-$("folderBtn").onclick=()=>$("folder").click();$("filesBtn").onclick=()=>$("picker").click();
-$("folder").onchange=e=>{files=Array.from(e.target.files).map(f=>({file:f,path:norm(f.webkitRelativePath||f.name)}));selected.clear();current="";render()};
-$("picker").onchange=e=>{for(const f of Array.from(e.target.files)){const path=norm(f.name);if(!files.some(x=>x.path===path)){files.push({file:f,path});}}render()};
-function dirsAt(dir){const prefix=dir?dir+"/":"";const dirs=new Set();for(const x of files){if(!x.path.startsWith(prefix))continue;const rest=x.path.slice(prefix.length);const p=rest.indexOf("/");if(p>0)dirs.add(rest.slice(0,p));}return [...dirs].sort((a,b)=>a.localeCompare(b,"tr"))}
-function filesAt(dir){const prefix=dir?dir+"/":"";return files.filter(x=>x.path.startsWith(prefix)&&!x.path.slice(prefix.length).includes("/")).sort((a,b)=>a.file.name.localeCompare(b.file.name,"tr"))}
-function render(){const listing=$("listing");listing.replaceChildren();$("crumb").textContent="📱 Local / "+(current||"");$("upBtn").disabled=!current;$("selectVisibleBtn").disabled=!files.length;const dirs=dirsAt(current),visible=filesAt(current);if(!files.length){listing.innerHTML='<div class="empty">Henüz dosya yok. Local klasörünü aç.</div>'}
-for(const d of dirs){const row=document.createElement("div");row.className="entry folder";const icon=document.createElement("span");icon.textContent="📁";const name=document.createElement("span");name.className="name";name.textContent=d;const meta=document.createElement("small");meta.textContent="Klasörü aç";name.append(meta);const arrow=document.createElement("span");arrow.textContent="›";row.append(icon,name,arrow);row.onclick=()=>{current=current?current+"/"+d:d;render()};listing.append(row)}
-for(const x of visible){const row=document.createElement("div");row.className="entry";const cb=document.createElement("input");cb.type="checkbox";cb.checked=selected.has(x);cb.onchange=()=>{cb.checked?selected.add(x):selected.delete(x);update()};const icon=document.createElement("span");icon.textContent="📄";const name=document.createElement("span");name.className="name";name.textContent=x.file.name;const meta=document.createElement("small");meta.textContent=(x.file.size/1024).toLocaleString("tr-TR",{maximumFractionDigits:1})+" KB";name.append(meta);row.append(cb,icon,name);listing.append(row)}
-if(!dirs.length&&!visible.length&&files.length)listing.innerHTML='<div class="empty">Bu klasörde öğe yok.</div>';update()}
-function update(){$("count").textContent=selected.size+" seçili / "+files.length+" dosya";$("selectVisibleBtn").textContent="Bu klasörü seç"}
+$("folderBtn").onclick=async()=>{
+  $("permissionInfo").textContent="Klasör erişim izni bekleniyor…";
+  try{
+    if(window.showDirectoryPicker){
+      const root=await window.showDirectoryPicker({mode:"read"});
+      if(root.requestPermission){
+        const permission=await root.requestPermission({mode:"read"});
+        if(permission!=="granted")throw new Error("Klasör okuma izni verilmedi.");
+      }
+      files=[];selected.clear();current="";rootLabel="storage/0";
+      async function walk(dir,prefix=""){
+        for await(const [name,handle] of dir.entries()){
+          if(handle.kind==="file"){
+            const file=await handle.getFile();
+            files.push({file,path:norm(prefix?prefix+"/"+name:name),handle});
+          }else if(handle.kind==="directory"){
+            await walk(handle,prefix?prefix+"/"+name:name);
+          }
+        }
+      }
+      await walk(root);
+      $("permissionInfo").textContent="✓ Klasör erişim izni verildi • "+root.name;
+      render();
+    }else{
+      $("folder").click();
+      $("permissionInfo").textContent="Android klasör seçicisi açılmalı. Bir klasör seçip Onayla'ya dokun.";
+    }
+  }catch(err){
+    $("permissionInfo").textContent="İzin/klasör seçimi: "+(err.message||err);
+  }
+};
+$("filesBtn").onclick=()=>$("picker").click();
+$("folder").onchange=e=>{
+  files=Array.from(e.target.files).map(f=>({file:f,path:norm(f.webkitRelativePath||f.name)}));
+  selected.clear();current="";
+  $("permissionInfo").textContent=files.length?"✓ Seçilen klasör okuma izniyle açıldı.":"Klasör seçilmedi.";
+  render();
+};
+$("picker").onchange=e=>{
+  for(const f of Array.from(e.target.files)){
+    const path=norm(f.name);
+    if(!files.some(x=>x.path===path))files.push({file:f,path});
+  }
+  $("permissionInfo").textContent="✓ Dosyalar eklendi.";
+  render();
+};
+function dirsAt(dir){
+  const prefix=dir?dir+"/":"",dirs=new Set();
+  for(const x of files){if(!x.path.startsWith(prefix))continue;const rest=x.path.slice(prefix.length),p=rest.indexOf("/");if(p>0)dirs.add(rest.slice(0,p))}
+  return [...dirs].sort((a,b)=>a.localeCompare(b,"tr"));
+}
+function filesAt(dir){
+  const prefix=dir?dir+"/":"";
+  return files.filter(x=>x.path.startsWith(prefix)&&!x.path.slice(prefix.length).includes("/")).sort((a,b)=>a.file.name.localeCompare(b.file.name,"tr"));
+}
+function descendants(dir){const prefix=dir?dir+"/":"";return files.filter(x=>x.path.startsWith(prefix))}
+function addCheckbox(row,checked,onchange){
+  const cb=document.createElement("input");cb.type="checkbox";cb.checked=checked;cb.onchange=onchange;row.append(cb);return cb;
+}
+function render(){
+  const listing=$("listing");listing.replaceChildren();
+  $("crumb").textContent="📱 "+rootLabel+(current?" / "+current:"");
+  $("upBtn").disabled=!current;$("selectVisibleBtn").disabled=!files.length;
+  const dirs=dirsAt(current),visible=filesAt(current);
+  if(!files.length)listing.innerHTML='<div class="empty">Henüz klasör seçilmedi. “Depolama izni ver / klasörü aç” düğmesine dokun.</div>';
+  for(const d of dirs){
+    const full=current?current+"/"+d:d,children=descendants(full),all=children.length>0&&children.every(x=>selected.has(x));
+    const row=document.createElement("div");row.className="entry folder";
+    const cb=addCheckbox(row,all,ev=>{for(const x of children)ev.target.checked?selected.add(x):selected.delete(x);render();});
+    cb.onclick=e=>e.stopPropagation();
+    const icon=document.createElement("span");icon.textContent="📁";
+    const name=document.createElement("span");name.className="name";name.textContent=d;
+    const meta=document.createElement("small");meta.textContent=children.length+" dosya • Klasöre girmek için adına dokun";name.append(meta);
+    const arrow=document.createElement("span");arrow.textContent="›";row.append(icon,name,arrow);
+    row.onclick=()=>{current=full;render()};listing.append(row);
+  }
+  for(const x of visible){
+    const row=document.createElement("div");row.className="entry";
+    addCheckbox(row,selected.has(x),ev=>{ev.target.checked?selected.add(x):selected.delete(x);render()});
+    const icon=document.createElement("span");icon.textContent="📄";
+    const name=document.createElement("span");name.className="name";name.textContent=x.file.name;
+    const meta=document.createElement("small");meta.textContent=(x.file.size/1024).toLocaleString("tr-TR",{maximumFractionDigits:1})+" KB";name.append(meta);row.append(icon,name);listing.append(row);
+  }
+  if(!dirs.length&&!visible.length&&files.length)listing.innerHTML='<div class="empty">Bu klasörde öğe yok.</div>';
+  update();
+}
+function update(){
+  $("count").textContent=selected.size+" seçili / "+files.length+" dosya";
+  $("selectVisibleBtn").textContent="Bu klasörü seç";
+}
 $("upBtn").onclick=()=>{current=current.includes("/")?current.slice(0,current.lastIndexOf("/")):"";render()};
-$("selectVisibleBtn").onclick=()=>{for(const x of filesAt(current))selected.add(x);render()};
+$("selectVisibleBtn").onclick=()=>{for(const x of descendants(current))selected.add(x);render()};
 $("clearBtn").onclick=()=>{selected.clear();render()};
-$("copyBtn").onclick=async()=>{const chosen=[...selected];if(!chosen.length)return alert("Önce local dosya yöneticisinden dosya işaretle.");const required=["appKey","host","username","password","remoteDir"];if(required.some(id=>!$(id).value.trim()))return alert("SFTP bağlantı bilgilerini doldur.");const fd=new FormData();chosen.forEach(x=>{fd.append("files",x.file,x.file.name)});fd.append("paths",JSON.stringify(chosen.map(x=>x.path)));for(const id of ["host","port","username","password","remoteDir"])fd.append(id,$(id).value.trim());$("copyBtn").disabled=true;$("status").textContent="SFTP bağlantısı kuruluyor, dosyalar aktarılıyor…";try{const r=await fetch("/api/copy",{method:"POST",headers:{"x-app-key":$("appKey").value},body:fd});const j=await r.json();$("status").textContent=j.message||"İşlem tamamlanamadı.";$("status").style.color=j.ok?"#52d6a4":"#ff9292"}catch(e){$("status").textContent="Bağlantı hatası: "+e.message;$("status").style.color="#ff9292"}finally{$("copyBtn").disabled=false;$("password").value=""}};
+$("copyBtn").onclick=()=>{
+  const chosen=[...selected];
+  if(!chosen.length)return alert("Önce dosya veya klasör kutucuklarını işaretle.");
+  const required=["appKey","host","username","password","remoteDir"];
+  if(required.some(id=>!$(id).value.trim()))return alert("SFTP bağlantı bilgilerini doldur.");
+  const fd=new FormData();chosen.forEach(x=>fd.append("files",x.file,x.file.name));
+  fd.append("paths",JSON.stringify(chosen.map(x=>x.path)));
+  for(const id of ["host","port","username","password","remoteDir"])fd.append(id,$(id).value.trim());
+  const xhr=new XMLHttpRequest();xhr.open("POST","/api/copy");xhr.setRequestHeader("x-app-key",$("appKey").value);
+  $("copyBtn").disabled=true;$("progressWrap").hidden=false;$("progressBar").style.width="0%";$("progressPct").textContent="0%";$("progressText").textContent="SFTP'ye aktarılıyor…";$("status").textContent="Bağlantı kuruluyor…";
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);$("progressBar").style.width=p+"%";$("progressPct").textContent=p+"%";$("progressText").textContent="Dosyalar gönderiliyor…"}};
+  xhr.onload=()=>{
+    let result={};try{result=JSON.parse(xhr.responseText)}catch{}
+    $("status").textContent=result.message||(xhr.status>=200&&xhr.status<300?"Aktarım tamamlandı.":"Aktarım başarısız.");
+    $("status").style.color=result.ok?"#52d6a4":"#ff9292";
+    if(result.ok){$("progressBar").style.width="100%";$("progressPct").textContent="100%";$("progressText").textContent="Aktarım tamamlandı";}
+    $("copyBtn").disabled=false;$("password").value="";
+  };
+  xhr.onerror=()=>{$("status").textContent="Ağ bağlantısı kesildi.";$("status").style.color="#ff9292";$("copyBtn").disabled=false;$("password").value=""};
+  xhr.send(fd);
+};
 render();
 </script></body></html>
