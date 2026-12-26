@@ -5,8 +5,8 @@
 </style></head><body><main class="wrap">
 <header><h1>📁 MAMI SFTP</h1><div class="muted">FTP Rush tarzı yerel dosya yöneticisi • Dosyaları gez, seç ve SFTP'ye kopyala</div></header>
 <section class="panel"><h3>1. Local dosya yöneticisi</h3><p class="muted">Telefonundan bir klasör seç. Dosyalar uygulamanın içindeki gezilebilir listede görünecek; klasörlere girip dosyaları tek tek işaretleyebilirsin.</p>
-<div class="bar"><button id="folderBtn">🔐 Depolama izni ver / klasörü aç</button><button class="alt" id="filesBtn">Tek tek dosya ekle</button><span class="pill" id="count">0 dosya</span></div>
-<input id="folder" type="file" webkitdirectory multiple hidden><input id="picker" type="file" multiple hidden><div class="muted" id="permissionInfo" style="margin-top:9px">İzin verilmedi • Klasör seçmek için yukarıdaki düğmeye dokun.</div>
+<div class="bar"><label for="folder" id="folderBtn" style="display:inline-block;border:0;border-radius:10px;padding:11px 14px;background:#735cff;color:white;font-weight:750;cursor:pointer">📂 Telefon klasörlerini aç</label><button class="alt" id="filesBtn">Tek tek dosya ekle</button><span class="pill" id="count">0 dosya</span></div>
+<input id="folder" type="file" webkitdirectory directory multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"><input id="picker" type="file" multiple hidden><div class="muted" id="permissionInfo" style="margin-top:9px">Android dosya seçicisi üzerinden bir klasör seçerek erişim ver.</div>
 <div class="explorer"><div class="explorerHead"><div class="crumb" id="crumb">📱 storage / 0</div><div class="bar"><button class="alt" id="upBtn" disabled>⬆ Geri</button><button class="alt" id="selectVisibleBtn" disabled>Bu klasörü seç</button></div></div><div class="listing" id="listing"><div class="empty">Başlamak için “Local klasörü aç” düğmesine dokun.</div></div></div>
 </section>
 <section class="panel"><h3>2. SFTP bağlantısı</h3><label>Uygulama erişim anahtarı</label><input id="appKey" type="password" autocomplete="off" placeholder="Site erişim anahtarı"><div class="grid"><div><label>Host / IP</label><input id="host" placeholder="sftp.ornek.com"></div><div><label>Port</label><input id="port" type="number" value="22"></div><div><label>Username</label><input id="username" autocomplete="username" placeholder="SFTP kullanıcı adı"></div><div><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="SFTP şifresi"></div></div><label>Sunucudaki hedef klasör</label><input id="remoteDir" value="/upload"><div class="bar"><button id="copyBtn">🚀 Seçilenleri SFTP'ye kopyala</button><button class="alt" id="clearBtn">Seçimi temizle</button></div><div id="progressWrap" hidden style="margin-top:14px"><div class="bar" style="justify-content:space-between"><span id="progressText">Aktarılıyor…</span><b id="progressPct">0%</b></div><div style="height:12px;background:#263650;border-radius:20px;overflow:hidden;margin-top:7px"><div id="progressBar" style="height:100%;width:0%;background:#7d6aff;transition:width .15s"></div></div></div><div id="status"></div><p class="muted">SFTP parolan aktarım isteği sonunda temizlenir. Dosyalara erişim, sen klasör seçtikten sonra tarayıcının verdiği izinle sınırlıdır.</p></section>
@@ -14,37 +14,6 @@
 const $=id=>document.getElementById(id);
 let files=[],selected=new Set(),current="",rootLabel="storage/0";
 const norm=s=>String(s||"").replace(/\\\\/g,"/").replace(/^\\/+|\\/+$/g,"");
-$("folderBtn").onclick=async()=>{
-  $("permissionInfo").textContent="Klasör erişim izni bekleniyor…";
-  try{
-    if(window.showDirectoryPicker){
-      const root=await window.showDirectoryPicker({mode:"read"});
-      if(root.requestPermission){
-        const permission=await root.requestPermission({mode:"read"});
-        if(permission!=="granted")throw new Error("Klasör okuma izni verilmedi.");
-      }
-      files=[];selected.clear();current="";rootLabel="storage/0";
-      async function walk(dir,prefix=""){
-        for await(const [name,handle] of dir.entries()){
-          if(handle.kind==="file"){
-            const file=await handle.getFile();
-            files.push({file,path:norm(prefix?prefix+"/"+name:name),handle});
-          }else if(handle.kind==="directory"){
-            await walk(handle,prefix?prefix+"/"+name:name);
-          }
-        }
-      }
-      await walk(root);
-      $("permissionInfo").textContent="✓ Klasör erişim izni verildi • "+root.name;
-      render();
-    }else{
-      $("folder").click();
-      $("permissionInfo").textContent="Android klasör seçicisi açılmalı. Bir klasör seçip Onayla'ya dokun.";
-    }
-  }catch(err){
-    $("permissionInfo").textContent="İzin/klasör seçimi: "+(err.message||err);
-  }
-};
 $("filesBtn").onclick=()=>$("picker").click();
 $("folder").onchange=e=>{
   files=Array.from(e.target.files).map(f=>({file:f,path:norm(f.webkitRelativePath||f.name)}));
