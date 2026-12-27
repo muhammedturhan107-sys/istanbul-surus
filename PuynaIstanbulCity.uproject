@@ -1,0 +1,10 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.4",
+  "Category": "Games",
+  "Description": "PUYNA ENGINE - Istanbul City open-world project",
+  "Modules": [
+    { "Name": "PuynaIstanbulCity", "Type": "Runtime", "LoadingPhase": "Default" }
+  ],
+  "TargetPlatforms": ["Android", "Windows"]
+}
