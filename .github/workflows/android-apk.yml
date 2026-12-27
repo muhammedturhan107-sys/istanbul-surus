@@ -1,7 +1,7 @@
 name: Build Android APK
 on:
   push:
-    branches: [ "feature/puyna-istanbul-city" ]
+    branches: [ "feature/puyna-istanbul-city", "feature/ue5-istanbul-city" ]
   workflow_dispatch:
 permissions:
   contents: read
