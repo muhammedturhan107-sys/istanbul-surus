@@ -1,0 +1,27 @@
+name: Generate UE character starter asset
+on:
+  push:
+    branches: ["feature/ue5-istanbul-city"]
+    paths:
+      - "Tools/generate_character.py"
+      - ".github/workflows/character-assets.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  character:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate rigged character and animation FBX
+        run: blender -b -t 2 --python Tools/generate_character.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puyna-character-fbx
+          path: Generated/Istanbul/Characters/*
+          if-no-files-found: error
+          retention-days: 30
