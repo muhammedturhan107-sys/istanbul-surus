@@ -1,0 +1,30 @@
+name: Generate Istanbul district content packs
+on:
+  push:
+    branches: ["feature/ue5-istanbul-city"]
+    paths:
+      - "Tools/generate_istanbul_packs.py"
+      - ".github/workflows/istanbul-content-packs.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate 39 district packs (10 files each)
+        run: python Tools/generate_istanbul_packs.py
+      - name: Validate package count
+        run: |
+          test "$(find Generated/Istanbul/Districts -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 39
+          test "$(find Generated/Istanbul/Districts -type f | wc -l)" -ge 390
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puyna-istanbul-39-district-content-packs
+          path: Generated/Istanbul
+          if-no-files-found: error
+          retention-days: 30
