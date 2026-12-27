@@ -1,0 +1,8 @@
+{
+  "appId": "com.puyna.istanbulcity",
+  "appName": "İstanbul City",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
