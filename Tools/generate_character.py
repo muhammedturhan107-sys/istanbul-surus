@@ -71,6 +71,7 @@ mod=mesh.modifiers.new("Armature","ARMATURE"); mod.object=rig
 mesh.parent=rig
 # Actions: idle, walk, run using looping pose keys.
 def action(name,frames,amplitude):
+ rig.animation_data_create(); rig.animation_data.action=bpy.data.actions.new(name)
  bpy.context.view_layer.objects.active=rig; rig.select_set(True); bpy.ops.object.mode_set(mode="POSE")
  for pb in rig.pose.bones: pb.rotation_mode="XYZ"
  for frame,phase in frames:
